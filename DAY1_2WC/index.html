@@ -1,0 +1,725 @@
+<!DOCTYPE html>
+<!-- Declares HTML5 to the browser. Prevents quirks mode rendering -->
+
+<html lang="en">
+<!-- Root element. lang="en" tells search engines and screen readers the language -->
+
+<head>
+
+  <meta charset="UTF-8">
+  <!-- UTF-8 encoding handles ₹ symbol and all special characters correctly -->
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <!-- Makes layout scale correctly on mobile. Critical for any real-world tool -->
+
+  <title>Split — Group Trip Splitter</title>
+
+  <style>
+
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      /* border-box means padding is included inside declared width, not added on top.
+         Without this, a 300px element with 20px padding becomes 340px wide — breaks layouts */
+    }
+
+    body {
+      font-family: 'Inter', 'Segoe UI', system-ui, sans-serif;
+      /* Inter is a clean brutalist typeface. system-ui falls back to OS native font */
+      background: #f5f5f0;
+      /* Off-white, not pure white. Pure white feels sterile.
+         Brutalist design uses warm off-whites and raw blacks */
+      color: #111;
+      /* Near-black text. High contrast, no-nonsense */
+      padding: 32px 16px;
+      min-height: 100vh;
+    }
+
+    .container {
+      max-width: 640px;
+      /* Caps readable width. Lines longer than ~700px cause reading fatigue */
+      margin: 0 auto;
+      /* auto left and right margins center the container horizontally */
+    }
+
+    h1 {
+      font-size: 2rem;
+      font-weight: 700;
+      letter-spacing: -0.04em;
+      /* Tight letter spacing is the hallmark of brutalist/modern type.
+         Negative value pulls letters closer together */
+      margin-bottom: 4px;
+    }
+
+    .tagline {
+      font-size: 0.9rem;
+      color: #666;
+      margin-bottom: 32px;
+    }
+
+    .section-label {
+      font-size: 0.7rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      /* Wide letter spacing on small uppercase = the data-label aesthetic */
+      color: #999;
+      margin-bottom: 10px;
+    }
+
+    .input-row {
+      display: flex;
+      /* Flexbox makes the three inputs sit side by side in one row */
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
+    input {
+      border: 1.5px solid #ddd;
+      border-radius: 6px;
+      padding: 10px 12px;
+      font-size: 0.95rem;
+      font-family: inherit;
+      /* inherit means use the same font as the parent body, not browser default */
+      background: #fff;
+      color: #111;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+
+    input:focus {
+      border-color: #111;
+      /* Black border on focus. Brutalist — no color, just contrast */
+    }
+
+    input.name { flex: 2; }
+    /* flex: 2 means this input takes 2 shares of available space.
+       The amount input has flex: 1, so name gets 2/3 width and amount gets 1/3 */
+
+    input.amount { flex: 1; }
+
+    select {
+      flex: 2;
+      border: 1.5px solid #ddd;
+      border-radius: 6px;
+      padding: 10px 12px;
+      font-size: 0.95rem;
+      font-family: inherit;
+      background: #fff;
+      color: #111;
+      outline: none;
+      cursor: pointer;
+      transition: border-color 0.15s;
+    }
+
+    select:focus { border-color: #111; }
+
+    .btn {
+      border: 1.5px solid #111;
+      border-radius: 6px;
+      padding: 10px 18px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      font-family: inherit;
+      transition: background 0.15s, color 0.15s;
+    }
+
+    .btn-primary {
+      background: #111;
+      color: #fff;
+    }
+
+    .btn-primary:hover {
+      background: #333;
+      /* Lightens slightly on hover — subtle feedback without color theatrics */
+    }
+
+    .btn-ghost {
+      background: transparent;
+      color: #111;
+    }
+
+    .btn-ghost:hover {
+      background: #f0f0eb;
+    }
+
+    .expense-list {
+      margin: 16px 0 24px;
+      border: 1.5px solid #ddd;
+      border-radius: 8px;
+      overflow: hidden;
+      /* overflow: hidden clips child elements to the border-radius curve.
+         Without this, table rows would stick out past the rounded corners */
+    }
+
+    .expense-item {
+      display: flex;
+      justify-content: space-between;
+      /* Pushes the name/amount to opposite ends of the row */
+      align-items: center;
+      padding: 12px 16px;
+      border-bottom: 1px solid #eee;
+      font-size: 0.9rem;
+    }
+
+    .expense-item:last-child { border-bottom: none; }
+    /* Removes the bottom border from the last row — prevents double-border with container */
+
+    .expense-item .payer { font-weight: 600; }
+
+    .expense-item .meta { color: #888; font-size: 0.8rem; }
+
+    .expense-item .amount-tag {
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      /* tabular-nums makes all number characters the same width.
+         Without this, ₹1,000 and ₹200 don't align vertically in a list */
+    }
+
+    .delete-btn {
+      background: none;
+      border: none;
+      color: #ccc;
+      cursor: pointer;
+      font-size: 1rem;
+      padding: 0 0 0 12px;
+      transition: color 0.15s;
+    }
+
+    .delete-btn:hover { color: #e00; }
+
+    .divider {
+      border: none;
+      border-top: 1.5px solid #111;
+      margin: 28px 0;
+      /* A thick black divider is a brutalist visual separator — no decorative flair */
+    }
+
+    .result-card {
+      background: #fff;
+      border: 1.5px solid #ddd;
+      border-radius: 8px;
+      padding: 16px;
+      margin-bottom: 10px;
+    }
+
+    .result-card.owes {
+      border-left: 4px solid #e00;
+      /* A colored left border is a minimal way to encode meaning.
+         Red left border = this person owes money */
+      border-radius: 0 8px 8px 0;
+      /* Removes left border-radius since the left side has a thick accent */
+    }
+
+    .result-card.receives {
+      border-left: 4px solid #090;
+      border-radius: 0 8px 8px 0;
+    }
+
+    .result-card.settled {
+      border-left: 4px solid #aaa;
+      border-radius: 0 8px 8px 0;
+      opacity: 0.6;
+    }
+
+    .result-name {
+      font-weight: 600;
+      font-size: 1rem;
+    }
+
+    .result-amount {
+      font-size: 1.3rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .result-amount.negative { color: #e00; }
+    .result-amount.positive { color: #090; }
+    .result-amount.zero { color: #888; }
+
+    .transaction {
+      font-size: 0.85rem;
+      color: #444;
+      padding: 8px 0;
+      border-bottom: 1px solid #f0f0f0;
+    }
+
+    .transaction:last-child { border-bottom: none; }
+
+    .transaction strong { color: #111; }
+
+    .summary-bar {
+      display: flex;
+      gap: 16px;
+      margin-bottom: 24px;
+      flex-wrap: wrap;
+    }
+
+    .summary-stat {
+      background: #fff;
+      border: 1.5px solid #ddd;
+      border-radius: 8px;
+      padding: 12px 16px;
+      flex: 1;
+      min-width: 120px;
+    }
+
+    .summary-stat .label {
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: #999;
+      margin-bottom: 4px;
+    }
+
+    .summary-stat .value {
+      font-size: 1.3rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 32px 0;
+      color: #aaa;
+      font-size: 0.9rem;
+    }
+
+  </style>
+</head>
+
+<body>
+  <div class="container">
+
+    <h1>Split.</h1>
+    <p class="tagline">Add what everyone paid. Get back exactly who owes who.</p>
+
+    <!-- INPUT SECTION -->
+
+    <p class="section-label">Add an expense</p>
+
+    <div class="input-row">
+      <input class="name" type="text" id="payerName" placeholder="Who paid?" />
+      <!-- id="payerName" — JavaScript will read this value when the Add button is clicked -->
+
+      <input class="amount" type="number" id="payerAmount" placeholder="₹ Amount" min="0" />
+      <!-- type="number" restricts input to numeric values only -->
+    </div>
+
+    <div class="input-row">
+      <input class="name" type="text" id="expenseDesc" placeholder="What for? (e.g. Petrol)" />
+
+      <button class="btn btn-primary" onclick="addExpense()">Add</button>
+      <!-- onclick="addExpense()" — bridges the HTML layer to the JS logic layer.
+           The button has no idea what addExpense does — it just fires the call -->
+    </div>
+
+    <!-- EXPENSE LIST -->
+
+    <div id="expenseList">
+      <div class="empty-state">No expenses yet. Add one above.</div>
+    </div>
+    <!-- id="expenseList" — JavaScript will inject expense rows into this div dynamically -->
+
+    <!-- PARTICIPANTS SECTION -->
+
+    <p class="section-label">Who was on this trip?</p>
+    <div class="input-row">
+      <input class="name" type="text" id="participantName" placeholder="Add a person" />
+      <button class="btn btn-ghost" onclick="addParticipant()">Add person</button>
+    </div>
+    <div id="participantList" style="margin-bottom: 24px;">
+      <div class="empty-state" id="participantEmpty">Add people who didn't pay for anything but still owe a share.</div>
+    </div>
+
+    <button class="btn btn-primary" style="width:100%; padding: 14px;" onclick="calculate()">
+      Calculate who owes who
+    </button>
+
+    <hr class="divider" />
+
+    <!-- RESULTS SECTION -->
+
+    <div id="results"></div>
+    <!-- Starts empty. JavaScript writes the settlement results into this div -->
+
+  </div>
+
+  <script>
+
+    let expenses = [];
+    /* let declares a variable we will reassign and modify throughout the session.
+       expenses is an array — a list that starts empty and grows as the user adds entries.
+       Arrays in JS use [] and can hold any number of items */
+
+    let extraParticipants = [];
+    /* People who were on the trip but didn't pay for anything.
+       They still owe their fair share — this tracks them separately */
+
+    function addExpense() {
+    /* A function groups related logic under one name.
+       This function's single responsibility: read the two inputs, validate them,
+       store the data, and refresh the display */
+
+      const name = document.getElementById('payerName').value.trim();
+      /* .trim() removes any accidental whitespace before or after the typed name.
+         "  Rahul  " becomes "Rahul". Without this, "Rahul" and " Rahul" would
+         be treated as two different people — a silent data bug */
+
+      const amount = parseFloat(document.getElementById('payerAmount').value);
+      /* parseFloat converts the string from the input into a decimal number.
+         "1500" becomes 1500. "abc" becomes NaN (Not a Number) */
+
+      const desc = document.getElementById('expenseDesc').value.trim() || 'Expense';
+      /* The || operator means OR. If desc is empty (falsy), use 'Expense' as default.
+         This is called a default value pattern — prevents empty description strings */
+
+      if (!name || isNaN(amount) || amount <= 0) {
+      /* Input validation. ! means NOT — !name is true when name is empty.
+         isNaN checks if amount failed to parse. amount <= 0 catches zero and negatives.
+         All three conditions must be clean for the expense to be valid */
+        alert('Please enter a valid name and a positive amount.');
+        return;
+        /* return exits the function immediately. The lines below will not execute */
+      }
+
+      expenses.push({ name, amount, desc });
+      /* .push() adds a new item to the end of the expenses array.
+         { name, amount, desc } is an object literal — a container for related data.
+         This shorthand works because the variable names match the property names we want.
+         It's equivalent to { name: name, amount: amount, desc: desc } */
+
+      document.getElementById('payerName').value = '';
+      document.getElementById('payerAmount').value = '';
+      document.getElementById('expenseDesc').value = '';
+      /* Clears all three input fields after adding.
+         Good UX: user shouldn't have to manually clear fields before the next entry */
+
+      renderExpenses();
+      /* Calls another function to redraw the expense list on screen.
+         We separate rendering from data manipulation — two different responsibilities */
+    }
+
+    function addParticipant() {
+      const name = document.getElementById('participantName').value.trim();
+
+      if (!name) return;
+      /* Single-line guard clause — exits immediately if name is empty.
+         No need for an alert here, the UX is self-explanatory */
+
+      if (extraParticipants.includes(name)) {
+      /* .includes() checks if an array already contains a value.
+         Prevents the same person being added twice */
+        alert(`${name} is already in the list.`);
+        return;
+      }
+
+      extraParticipants.push(name);
+      document.getElementById('participantName').value = '';
+      renderParticipants();
+    }
+
+    function deleteExpense(index) {
+    /* index is a parameter — the position number of the expense to delete.
+       Each expense in the array has an index: 0, 1, 2, 3...
+       The delete button for each row will pass its own index when clicked */
+
+      expenses.splice(index, 1);
+      /* .splice(startIndex, deleteCount) modifies the array in place.
+         splice(2, 1) removes 1 item starting at position 2.
+         The array closes the gap automatically — no empty slots remain */
+
+      renderExpenses();
+    }
+
+    function deleteParticipant(index) {
+      extraParticipants.splice(index, 1);
+      renderParticipants();
+    }
+
+    function renderExpenses() {
+    /* This function's only job: take the current expenses array and
+       convert it into HTML that displays in the expenseList div.
+       It never calculates — it only displays */
+
+      const container = document.getElementById('expenseList');
+
+      if (expenses.length === 0) {
+      /* .length gives the number of items in an array.
+         0 means the array is empty — show the empty state message */
+        container.innerHTML = '<div class="empty-state">No expenses yet. Add one above.</div>';
+        return;
+      }
+
+      const total = expenses.reduce((sum, e) => sum + e.amount, 0);
+      /* .reduce() is a higher-order array method that collapses an array into a single value.
+         It takes a callback function and a starting value (0).
+         For each expense e, it adds e.amount to the running sum.
+         After all items: sum = total of all expenses.
+         e.g. [500, 1200, 300] → 0+500=500 → 500+1200=1700 → 1700+300=2000 */
+
+      container.innerHTML = expenses.map((expense, index) => `
+        <div class="expense-item">
+          <div>
+            <span class="payer">${expense.name}</span>
+            <span class="meta"> · ${expense.desc}</span>
+          </div>
+          <div style="display:flex; align-items:center; gap:8px;">
+            <span class="amount-tag">₹${expense.amount.toLocaleString('en-IN')}</span>
+            <!-- .toLocaleString('en-IN') formats numbers in Indian style:
+                 1500000 becomes "15,00,000" not "1,500,000" -->
+            <button class="delete-btn" onclick="deleteExpense(${index})" title="Remove">✕</button>
+            <!-- ${index} injects the array position into the onclick.
+                 When clicked, deleteExpense receives the correct index to remove -->
+          </div>
+        </div>
+      `).join('') + `
+        <div class="expense-item" style="background:#f9f9f7; font-weight:600;">
+          <span>Total</span>
+          <span>₹${total.toLocaleString('en-IN')}</span>
+        </div>
+      `;
+      /* .map() transforms each expense object into an HTML string.
+         .join('') merges the array of strings into one HTML block.
+         We append a totals row at the end using the + operator on strings */
+    }
+
+    function renderParticipants() {
+      const container = document.getElementById('participantList');
+      const empty = document.getElementById('participantEmpty');
+
+      if (extraParticipants.length === 0) {
+        container.innerHTML = '<div class="empty-state" id="participantEmpty">Add people who didn\'t pay for anything but still owe a share.</div>';
+        /* \' is an escape character — it lets us use an apostrophe inside a single-quoted string
+           without closing the string prematurely */
+        return;
+      }
+
+      container.innerHTML = extraParticipants.map((person, index) => `
+        <div class="expense-item">
+          <span>${person}</span>
+          <button class="delete-btn" onclick="deleteParticipant(${index})" title="Remove">✕</button>
+        </div>
+      `).join('');
+    }
+
+    function calculate() {
+    /* The main algorithm function. This is where the real engineering happens.
+       It runs in three phases:
+       Phase 1 — Collect all unique people across expenses and extra participants
+       Phase 2 — Calculate each person's net balance (paid minus fair share)
+       Phase 3 — Run the greedy minimum-transactions algorithm to find settlements */
+
+      if (expenses.length === 0) {
+        alert('Add at least one expense first.');
+        return;
+      }
+
+      // ── PHASE 1: Collect all unique participants ──
+
+      const peopleSet = new Set();
+      /* Set is a JavaScript data structure that stores only UNIQUE values.
+         If you add "Rahul" twice, the Set still only contains one "Rahul".
+         This is perfect for collecting names from multiple sources without duplicates */
+
+      expenses.forEach(e => peopleSet.add(e.name));
+      /* .forEach() iterates over every item in the array and runs a function on each.
+         Arrow function e => peopleSet.add(e.name) adds each payer's name to the Set */
+
+      extraParticipants.forEach(p => peopleSet.add(p));
+
+      const people = Array.from(peopleSet);
+      /* Array.from() converts the Set back into a regular array.
+         We need an array for the calculations below — Sets don't support index access */
+
+      if (people.length < 2) {
+        alert('Add at least 2 people to calculate a split.');
+        return;
+      }
+
+      // ── PHASE 2: Calculate net balance per person ──
+
+      const totalSpent = expenses.reduce((sum, e) => sum + e.amount, 0);
+      const fairShare = totalSpent / people.length;
+      /* fairShare is each person's equal portion of the total.
+         e.g. ₹3000 total, 4 people → ₹750 each is the fair share */
+
+      const balances = {};
+      /* An object used as a key-value map: { "Rahul": 0, "Priya": 0, ... }
+         Each person's name is a key. Their balance starts at 0 */
+
+      people.forEach(person => {
+        balances[person] = 0;
+        /* Initializes every person's balance to 0 */
+      });
+
+      expenses.forEach(e => {
+        balances[e.name] += e.amount;
+        /* Adds what each person actually paid to their balance.
+           If Rahul paid ₹1500, balances["Rahul"] becomes 1500 */
+      });
+
+      people.forEach(person => {
+        balances[person] -= fairShare;
+        /* Subtracts the fair share from every person's balance.
+           Positive balance = this person paid MORE than their share → they are owed money.
+           Negative balance = this person paid LESS than their share → they owe money.
+           e.g. Rahul paid ₹1500, fair share ₹750 → balance = +750 (owed ₹750)
+                Priya paid ₹0,    fair share ₹750 → balance = -750 (owes ₹750) */
+      });
+
+      // ── PHASE 3: Greedy minimum-transactions settlement algorithm ──
+
+      const creditors = [];
+      /* People with positive balance — they are owed money */
+
+      const debtors = [];
+      /* People with negative balance — they owe money */
+
+      Object.keys(balances).forEach(person => {
+      /* Object.keys() returns an array of all keys in the balances object.
+         ["Rahul", "Priya", "Arun", "Meera"] for example */
+
+        if (balances[person] > 0.01) {
+        /* 0.01 threshold instead of 0 handles floating point imprecision.
+           0.1 + 0.2 in JavaScript = 0.30000000000000004, not 0.3.
+           A balance of 0.0000001 is effectively settled — not worth a transaction */
+          creditors.push({ name: person, amount: balances[person] });
+        } else if (balances[person] < -0.01) {
+          debtors.push({ name: person, amount: Math.abs(balances[person]) });
+          /* Math.abs() converts negative numbers to positive.
+             -750 becomes 750. We store magnitudes, not signs, for clarity */
+        }
+      });
+
+      const transactions = [];
+      /* Will hold the final list of "Person A pays Person B ₹X" instructions */
+
+      let i = 0;
+      let j = 0;
+      /* i tracks our position in the creditors array.
+         j tracks our position in the debtors array.
+         We advance through both simultaneously, matching them up */
+
+      while (i < creditors.length && j < debtors.length) {
+      /* while loop runs as long as BOTH arrays still have unprocessed people.
+         When either array is exhausted, all debts are settled */
+
+        const credit = creditors[i];
+        const debt = debtors[j];
+        /* Get the current creditor and debtor we're processing */
+
+        const settleAmount = Math.min(credit.amount, debt.amount);
+        /* The debtor pays the minimum of what they owe and what the creditor needs.
+           e.g. creditor needs ₹750, debtor owes ₹1200 → settle ₹750.
+           e.g. creditor needs ₹750, debtor owes ₹300  → settle ₹300.
+           This is the greedy choice — settle as much as possible in one transaction */
+
+        transactions.push({
+          from: debt.name,
+          to: credit.name,
+          amount: settleAmount
+        });
+        /* Stores the transaction as an object with three properties */
+
+        credit.amount -= settleAmount;
+        debt.amount -= settleAmount;
+        /* Reduces both balances by the settled amount.
+           If the creditor is now fully paid (credit.amount ≈ 0), advance i.
+           If the debtor is now fully settled (debt.amount ≈ 0), advance j */
+
+        if (credit.amount < 0.01) i++;
+        /* This person has been fully repaid — move to next creditor */
+
+        if (debt.amount < 0.01) j++;
+        /* This person has paid all their debt — move to next debtor */
+      }
+
+      renderResults(balances, transactions, totalSpent, fairShare, people.length);
+      /* Passes all computed data to the display function.
+         The calculate function does ONLY math — rendering is someone else's job */
+    }
+
+    function renderResults(balances, transactions, total, fairShare, count) {
+    /* Receives computed data and converts it into HTML.
+       This function does zero calculation — pure display logic */
+
+      const container = document.getElementById('results');
+
+      container.innerHTML = `
+
+        <p class="section-label">Summary</p>
+
+        <div class="summary-bar">
+          <div class="summary-stat">
+            <div class="label">Total spent</div>
+            <div class="value">₹${total.toLocaleString('en-IN')}</div>
+          </div>
+          <div class="summary-stat">
+            <div class="label">Per person</div>
+            <div class="value">₹${Math.round(fairShare).toLocaleString('en-IN')}</div>
+            <!-- Math.round() prevents ₹833.333... — rounds to the nearest rupee -->
+          </div>
+          <div class="summary-stat">
+            <div class="label">Transactions needed</div>
+            <div class="value">${transactions.length}</div>
+          </div>
+        </div>
+
+        <p class="section-label">Each person's position</p>
+
+        ${Object.keys(balances).map(person => {
+          const bal = balances[person];
+          const isPositive = bal > 0.01;
+          const isNegative = bal < -0.01;
+          const cardClass = isPositive ? 'receives' : isNegative ? 'owes' : 'settled';
+          /* Ternary operator: condition ? valueIfTrue : valueIfFalse.
+             Nested ternary: if positive → 'receives', else if negative → 'owes', else → 'settled' */
+          const amountClass = isPositive ? 'positive' : isNegative ? 'negative' : 'zero';
+          const label = isPositive ? 'gets back' : isNegative ? 'owes' : 'settled ✓';
+
+          return `
+            <div class="result-card ${cardClass}">
+              <div style="display:flex; justify-content:space-between; align-items:center;">
+                <span class="result-name">${person}</span>
+                <div style="text-align:right;">
+                  <div class="result-amount ${amountClass}">
+                    ₹${Math.abs(Math.round(bal)).toLocaleString('en-IN')}
+                  </div>
+                  <div style="font-size:0.75rem; color:#999;">${label}</div>
+                </div>
+              </div>
+            </div>
+          `;
+        }).join('')}
+
+        <p class="section-label" style="margin-top:24px;">Exact transactions to settle</p>
+
+        <div class="result-card">
+          ${transactions.length === 0
+            ? '<div style="color:#888; font-size:0.9rem;">Everyone is already settled. 🎉</div>'
+            : transactions.map(t => `
+                <div class="transaction">
+                  <strong>${t.from}</strong> pays <strong>${t.to}</strong>
+                  <strong style="float:right;">₹${Math.round(t.amount).toLocaleString('en-IN')}</strong>
+                </div>
+              `).join('')
+          }
+          <!-- Conditional rendering: if no transactions needed, show celebration message.
+               Otherwise map each transaction into a row.
+               The ternary ? : pattern replaces an if/else inside a template literal -->
+        </div>
+
+      `;
+
+      container.scrollIntoView({ behavior: 'smooth' });
+      /* scrollIntoView scrolls the page so the results div comes into view.
+         behavior: 'smooth' animates the scroll instead of jumping instantly.
+         Good UX — the user knows something happened and where to look */
+    }
+
+  </script>
+</body>
+</html>
